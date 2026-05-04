@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Chat</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            background: #f0f0f0;
+        }
+
+        #users {
+            list-style: none;
+            padding: 0;
+        }
+
+        #users li {
+            background: #eee;
+            margin: 3px;
+            padding: 5px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        #chat {
+            list-style: none;
+            padding: 10px;
+            height: 300px;
+            overflow-y: scroll;
+            background: white;
+            border-radius: 10px;
+        }
+
+        li {
+            margin: 5px;
+            padding: 8px 12px;
+            border-radius: 10px;
+            max-width: 60%;
+        }
+
+        .me {
+            background: #4CAF50;
+            color: white;
+            margin-left: auto;
+            text-align: right;
+        }
+
+        .other {
+            background: #ddd;
+            margin-right: auto;
+        }
+    </style>
+</head>
+
+<body>
+
+<h3>Private Chat</h3>
+
+<input id="myId" placeholder="Your ID">
+<input id="name" placeholder="Your Name"><br><br>
+<input id="photo" placeholder="Photo URL (or emoji 😊)"><br><br>
+<h4>Online Users (click to chat)</h4>
+<ul id="users"></ul>
+
+<!-- 🔥 FIXED -->
+<input id="targetId" placeholder="Send to ID"><br><br>
+
+<ul id="chat"></ul>
+
+<!-- 🔥 typing show -->
+<div id="typing" style="color: gray;"></div>
+
+<input id="msg" placeholder="Message">
+<button onclick="send()">Send</button>
+
+<!-- 🔥 FIXED -->
+<script src="/socket.io/socket.io.js"></script>
+
+</body>	
+<script>
+let socket = io();
+let myId = "";
+
+// 🔥 get URL param
+function getQueryParam(name) {
+    let url = new URL(window.location.href);
+    return url.searchParams.get(name);
+}
+
+// 🔥 auto generate id
+function generateId() {
+    return "user_" + Math.floor(Math.random() * 10000);
+}
+
+// 🔥 auto register
+window.onload = () => {
+    myId = generateId();
+
+    document.getElementById("myId").value = myId;
+
+    socket.emit("register", {
+        id: myId,
+        name: document.getElementById("name").value || myId,
+        photo: document.getElementById("photo").value || "🙂"
+    });
+
+    let target = getQueryParam("to");
+    if (target) {
+        document.getElementById("targetId").value = target;
+    }
+};
+
+// 🔥 SEND MESSAGE
+function send() {
+    let msg = document.getElementById("msg").value;
+    let target = document.getElementById("targetId").value;
+
+    if (!target) {
+        alert("Select user first!");
+        return;
+    }
+
+    let li = document.createElement("li");
+    li.textContent = msg;
+    li.className = "me";
+    document.getElementById("chat").appendChild(li);
+
+    // 🔥 ဒီနေရာပြောင်းထားတာ
+    socket.emit("private message", {
+        from: myId,
+        name: document.getElementById("name").value || myId,
+        photo: document.getElementById("photo").value || "🙂",
+        to: target,
+        message: msg
+    });
+
+    document.getElementById("msg").value = "";
+    scrollDown();
+}
+
+// 🔥 RECEIVE MESSAGE
+socket.on("private message", (data) => {
+    let li = document.createElement("li");
+    li.textContent = data.from + ": " + data.message;
+    li.className = "other";
+    document.getElementById("chat").appendChild(li);
+
+    scrollDown();
+});
+
+// 🔥 LOAD OLD MESSAGES (NEW)
+socket.on("load messages", (msgs) => {
+    msgs.forEach(data => {
+        let li = document.createElement("li");
+
+        if (data.from === myId) {
+            li.className = "me";
+        } else {
+            li.className = "other";
+        }
+
+        li.textContent = data.from + ": " + data.message;
+        document.getElementById("chat").appendChild(li);
+    });
+
+    scrollDown();
+});
+
+// 🔥 ONLINE USERS LIST
+socket.on("user list", (users) => {
+    let ul = document.getElementById("users");
+    ul.innerHTML = "";
+
+    for (let id in users) {
+        let user = users[id];
+
+        let li = document.createElement("li");
+        li.innerText = (user.photo || "🙂") + " " + (user.name || id);
+
+        li.onclick = () => {
+            document.getElementById("targetId").value = id;
+        };
+
+        ul.appendChild(li);
+    }
+});
+
+function scrollDown() {
+    let chat = document.getElementById("chat");
+    chat.scrollTop = chat.scrollHeight;
+}
+</script>
