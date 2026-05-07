@@ -13,5 +13,13 @@
   "dependencies": {
     "express": "^5.2.1",
     "socket.io": "^4.8.3"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thantzin271296-hue/private-chat.git"
+  },
+  "bugs": {
+    "url": "https://github.com/thantzin271296-hue/private-chat/issues"
+  },
+  "homepage": "https://github.com/thantzin271296-hue/private-chat#readme"
 }

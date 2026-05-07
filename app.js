@@ -4,7 +4,7 @@ const http = require("http").createServer(app);
 const io = require("socket.io")(http);
 const fs = require("fs");
 
-let users = {}; // userId -> {socketId, name, photo}
+let users = {};
 let messages = [];
 
 // load old messages
@@ -22,7 +22,7 @@ io.on("connection", (socket) => {
 
     console.log("User connected");
 
-    // ✅ register
+    // register
     socket.on("register", (data) => {
         users[data.id] = {
             socketId: socket.id,
@@ -30,29 +30,31 @@ io.on("connection", (socket) => {
             photo: data.photo
         };
 
-        // send old messages
         socket.emit("load messages", messages);
-
-        // update user list
         io.emit("user list", users);
 
         console.log(data.id + " registered");
     });
 
-    // ✅ private message
+    // private message
     socket.on("private message", (data) => {
         let target = users[data.to];
 
-        // save message
         messages.push(data);
         fs.writeFileSync("messages.json", JSON.stringify(messages, null, 2));
 
         if (target) {
             io.to(target.socketId).emit("private message", data);
+        }
+    });
 
-            // seen
-            io.to(socket.id).emit("seen", {
-                to: data.to
+    // ✅ 🔥 (1) SEEN EVENT ADD
+    socket.on("message seen", (data) => {
+        let sender = users[data.from];
+
+        if (sender) {
+            io.to(sender.socketId).emit("seen", {
+                from: data.from
             });
         }
     });
@@ -84,9 +86,11 @@ io.on("connection", (socket) => {
         console.log("User disconnected");
     });
 
-}); // 👈 မင်းမပိတ်ခဲ့တာ ဒီမှာပိတ်လိုက်
+}); // ❗ connection block ပိတ် (တစ်ခါပဲ)
 
 // start server
-http.listen(3000, () => {
-    console.log("Server running on port 3000");
+const PORT = process.env.PORT || 3000;
+
+http.listen(PORT, () => {
+    console.log("Server running on port " + PORT);
 });

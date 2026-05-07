@@ -1,97 +1,142 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Chat</title>
+    <title>Private Chat</title>
+
     <style>
-        body {
-            font-family: sans-serif;
-            background: #f0f0f0;
-        }
+    body {
+        font-family: sans-serif;
+        background: #f0f0f0;
+        color: black;
+        transition: 0.3s;
+        padding: 10px;
+    }
 
-        #users {
-            list-style: none;
-            padding: 0;
-        }
+    /* DARK MODE */
+    .dark {
+        background: #121212 !important;
+        color: white !important;
+    }
 
-        #users li {
-            background: #eee;
-            margin: 3px;
-            padding: 5px;
-            border-radius: 5px;
-            cursor: pointer;
-        }
+    .dark input,
+    .dark button {
+        background: #1e1e1e;
+        color: white;
+        border: 1px solid #555;
+    }
 
-        #chat {
-            list-style: none;
-            padding: 10px;
-            height: 300px;
-            overflow-y: scroll;
-            background: white;
-            border-radius: 10px;
-        }
+    .dark #chat {
+        background: #181818;
+    }
 
-        li {
-            margin: 5px;
-            padding: 8px 12px;
-            border-radius: 10px;
-            max-width: 60%;
-        }
+    .dark .other {
+        background: #333;
+    }
 
-        .me {
-            background: #4CAF50;
-            color: white;
-            margin-left: auto;
-            text-align: right;
-        }
+    .dark .me {
+        background: #0f9d58;
+    }
 
-        .other {
-            background: #ddd;
-            margin-right: auto;
-        }
+    .dark #users li {
+        background: #2a2a2a;
+    }
+
+    h2 {
+        margin-top: 10px;
+    }
+
+    input {
+        padding: 8px;
+        margin: 5px 0;
+    }
+
+    button {
+        padding: 8px 12px;
+        cursor: pointer;
+    }
+
+    #chat {
+        list-style: none;
+        padding: 10px;
+        height: 300px;
+        overflow-y: scroll;
+        background: white;
+        border-radius: 10px;
+    }
+
+    li {
+        margin: 5px;
+        padding: 8px 12px;
+        border-radius: 10px;
+        max-width: 70%;
+    }
+
+    .me {
+        background: #4CAF50;
+        color: white;
+        margin-left: auto;
+        text-align: right;
+    }
+
+    .other {
+        background: #ddd;
+        margin-right: auto;
+    }
+
+    #users {
+        list-style: none;
+        padding: 0;
+    }
+
+    #users li {
+        background: #eee;
+        margin: 3px;
+        padding: 5px;
+        border-radius: 5px;
+        cursor: pointer;
+    }
+
+    .online-dot {
+        color: lime;
+        margin-right: 5px;
+    }
     </style>
 </head>
 
 <body>
 
-<h3>Private Chat</h3>
+<button onclick="toggleDark()">🌙 Dark Mode</button>
 
-<input id="myId" placeholder="Your ID">
-<input id="name" placeholder="Your Name"><br><br>
-<input id="photo" placeholder="Photo URL (or emoji 😊)"><br><br>
-<h4>Online Users (click to chat)</h4>
+<h2>Private Chat</h2>
+
+<input type="text" id="myId" placeholder="Your ID" readonly>
+<input type="text" id="name" placeholder="Your Name">
+<br>
+
+<input type="text" id="photo" placeholder="Photo URL or emoji 🙂">
+
+<h3>Online Users (click to chat)</h3>
 <ul id="users"></ul>
 
-<!-- 🔥 FIXED -->
-<input id="targetId" placeholder="Send to ID"><br><br>
+<input type="text" id="targetId" placeholder="Send to ID">
 
 <ul id="chat"></ul>
 
-<!-- 🔥 typing show -->
-<div id="typing" style="color: gray;"></div>
-
-<input id="msg" placeholder="Message">
+<input type="text" id="msg" placeholder="Message">
 <button onclick="send()">Send</button>
 
-<!-- 🔥 FIXED -->
 <script src="/socket.io/socket.io.js"></script>
 
-</body>	
 <script>
 let socket = io();
 let myId = "";
 
-// 🔥 get URL param
-function getQueryParam(name) {
-    let url = new URL(window.location.href);
-    return url.searchParams.get(name);
-}
-
-// 🔥 auto generate id
+// generate random id
 function generateId() {
     return "user_" + Math.floor(Math.random() * 10000);
 }
 
-// 🔥 auto register
+// auto register
 window.onload = () => {
     myId = generateId();
 
@@ -102,16 +147,15 @@ window.onload = () => {
         name: document.getElementById("name").value || myId,
         photo: document.getElementById("photo").value || "🙂"
     });
-
-    let target = getQueryParam("to");
-    if (target) {
-        document.getElementById("targetId").value = target;
-    }
 };
 
-// 🔥 SEND MESSAGE
+// send message
 function send() {
     let msg = document.getElementById("msg").value;
+    let time = new Date().toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit'
+});
     let target = document.getElementById("targetId").value;
 
     if (!target) {
@@ -120,11 +164,18 @@ function send() {
     }
 
     let li = document.createElement("li");
-    li.textContent = msg;
+
+    li.innerHTML = `
+        <span style="font-size:25px">
+${document.getElementById("photo").value || "🙂"}
+</span>
+        ${msg}
+    `;
+
     li.className = "me";
+
     document.getElementById("chat").appendChild(li);
 
-    // 🔥 ဒီနေရာပြောင်းထားတာ
     socket.emit("private message", {
         from: myId,
         name: document.getElementById("name").value || myId,
@@ -134,58 +185,63 @@ function send() {
     });
 
     document.getElementById("msg").value = "";
-    scrollDown();
 }
 
-// 🔥 RECEIVE MESSAGE
+// receive message
 socket.on("private message", (data) => {
+
     let li = document.createElement("li");
-    li.textContent = data.from + ": " + data.message;
+
+    li.innerHTML = `
+        <span style="font-size:25px">${data.photo}</span>
+        <b>${data.name}</b>: ${data.message}
+    `;
+
     li.className = "other";
+
     document.getElementById("chat").appendChild(li);
-
-    scrollDown();
 });
 
-// 🔥 LOAD OLD MESSAGES (NEW)
-socket.on("load messages", (msgs) => {
-    msgs.forEach(data => {
-        let li = document.createElement("li");
-
-        if (data.from === myId) {
-            li.className = "me";
-        } else {
-            li.className = "other";
-        }
-
-        li.textContent = data.from + ": " + data.message;
-        document.getElementById("chat").appendChild(li);
-    });
-
-    scrollDown();
-});
-
-// 🔥 ONLINE USERS LIST
+// user list
 socket.on("user list", (users) => {
-    let ul = document.getElementById("users");
-    ul.innerHTML = "";
+
+    let html = "";
 
     for (let id in users) {
+
         let user = users[id];
 
-        let li = document.createElement("li");
-        li.innerText = (user.photo || "🙂") + " " + (user.name || id);
-
-        li.onclick = () => {
-            document.getElementById("targetId").value = id;
-        };
-
-        ul.appendChild(li);
+        html += `
+            <li onclick="selectUser('${id}')">
+                <span class="online-dot">●</span>
+                <span style="font-size:25px">${user.photo}</span>
+                ${user.name}
+            </li>
+        `;
     }
+
+    document.getElementById("users").innerHTML = html;
 });
 
-function scrollDown() {
-    let chat = document.getElementById("chat");
-    chat.scrollTop = chat.scrollHeight;
+// select user
+function selectUser(id) {
+    document.getElementById("targetId").value = id;
 }
+
+// dark mode
+function toggleDark() {
+    document.body.classList.toggle("dark");
+}
+
+document.getElementById("msg").addEventListener("keypress", function(event) {
+    if (event.key === "Enter") {
+        send();
+    }
+});
 </script>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+let socket = io();
+</script>
+</body>
+</html>
